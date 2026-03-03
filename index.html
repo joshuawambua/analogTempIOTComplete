@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>SmartTemp IoT Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      background: #111;
+      color: white;
+    }
+    .card {
+      background: #222;
+      padding: 20px;
+      margin: 20px auto;
+      width: 350px;
+      border-radius: 10px;
+    }
+    input, button {
+      padding: 10px;
+      margin: 5px;
+      width: 90%;
+    }
+    button {
+      background: #00c853;
+      border: none;
+      color: white;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🌡 SmartTemp IoT Dashboard</h1>
+
+<div class="card" id="loginBox">
+  <h3>Login</h3>
+  <input type="email" id="email" placeholder="Email">
+  <input type="password" id="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+</div>
+
+<div class="card" id="dashboard" style="display:none;">
+  <h2>Current Temperature</h2>
+  <h1 id="temp">-- °C</h1>
+  <h3 id="alert"></h3>
+  <canvas id="chart"></canvas>
+</div>
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js";
+import { getAuth, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/9.6.1/firebase-auth.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDDuZmPdgV5g_gemwklQq2-xrHIOPJf_jU",
+  authDomain: "analogtemp-9ad9b.firebaseapp.com",
+  databaseURL: "https://analogtemp-9ad9b-default-rtdb.firebaseio.com",
+  projectId: "analogtemp-9ad9b"
+};
+
+const app = initializeApp(firebaseConfig);
+const database = getDatabase(app);
+const auth = getAuth(app);
+
+let chart;
+let labels = [];
+let values = [];
+
+window.login = function() {
+
+  const email = document.getElementById("email").value;
+  const password = document.getElementById("password").value;
+
+  signInWithEmailAndPassword(auth, email, password)
+  .then(() => {
+
+    document.getElementById("loginBox").style.display = "none";
+    document.getElementById("dashboard").style.display = "block";
+
+    loadTemperature();
+
+  })
+  .catch((error) => {
+    alert("Login Failed: " + error.message);
+  });
+}
+
+function loadTemperature() {
+
+  const tempRef = ref(database, "temperature/current");
+
+  onValue(tempRef, (snapshot) => {
+
+    const temp = snapshot.val();
+    document.getElementById("temp").innerHTML = temp + " °C";
+
+    if (temp > 40) {
+      document.getElementById("alert").innerHTML = "⚠ HIGH TEMPERATURE!";
+      document.getElementById("alert").style.color = "red";
+    } else {
+      document.getElementById("alert").innerHTML = "System Normal";
+      document.getElementById("alert").style.color = "lightgreen";
+    }
+
+    // Update chart
+    const now = new Date().toLocaleTimeString();
+
+    labels.push(now);
+    values.push(temp);
+
+    if (labels.length > 10) {
+      labels.shift();
+      values.shift();
+    }
+
+    if (!chart) {
+      const ctx = document.getElementById("chart").getContext("2d");
+      chart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [{
+            label: 'Temperature °C',
+            data: values
+          }]
+        }
+      });
+    } else {
+      chart.update();
+    }
+
+  });
+}
+
+</script>
+
+</body>
+</html>
